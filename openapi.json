@@ -1,0 +1,316 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Consultar Cuenta Principal V2",
+    "description": "Endpoint para consultar la cuenta bancaria principal de un cliente. Retorna el número de cuenta, tipo de cuenta, nombre del producto y saldo disponible. PARA EL AGENTE: llamar este endpoint al inicio del flujo de Tpago para obtener la cuenta de origen del pago. Enviar personId en infoMsg y type con valor '0' para consulta de cuenta principal. Si la respuesta trae isPrimaryAccountQuery en true y account con datos, el flujo puede continuar. Usar accountNumber del objeto account como número de cuenta origen en el pago.",
+    "version": "2.0.0",
+    "contact": {
+      "name": "watsonx Orchestrate Demo",
+      "email": "demo@banco.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://api-consulta-cuenta-v2.vercel.app",
+      "description": "API V2 desplegada en Vercel — reemplazar esta URL con la URL real después del despliegue"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Cuentas",
+      "description": "Operaciones de consulta de cuentas bancarias del cliente"
+    }
+  ],
+  "paths": {
+    "/consultar-cuenta-principal": {
+      "post": {
+        "tags": ["Cuentas"],
+        "operationId": "consultar_cuenta_principal",
+        "summary": "Consultar cuenta principal del cliente",
+        "description": "Consulta la cuenta bancaria principal activa del cliente y retorna su saldo disponible. CUANDO LLAMAR: al inicio del flujo de Tpago para obtener la cuenta de origen del pago. CAMPOS REQUERIDOS: infoMsg.personId con el ID del cliente. CAMPO type: enviar '0' para consulta de cuenta principal. RESULTADO EXITOSO: isPrimaryAccountQuery será true y el objeto account contendrá accountNumber, accountType, accountName y availableBalance. RESULTADO SIN CUENTA PRINCIPAL: isPrimaryAccountQuery será false y account será null (ocurre cuando type es distinto de '0'). RESULTADO DE ERROR: code será 1 y account será null (ocurre cuando personId está ausente o vacío). El agente debe usar account.accountNumber como accountNumberOrigin en el flujo de pago Tpago.",
+        "requestBody": {
+          "required": true,
+          "description": "Datos de identificación del cliente. El campo infoMsg.personId es obligatorio. Enviar type con valor '0' para obtener la cuenta principal.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsultarCuentaRequest"
+              },
+              "examples": {
+                "consulta_principal": {
+                  "summary": "Consulta de cuenta principal (type 0)",
+                  "description": "Request estándar para obtener la cuenta principal del cliente jperez.",
+                  "value": {
+                    "infoMsg": {
+                      "guId": "586f1cfc-4f33-4766-90f5-2c453e3b1fdd",
+                      "channel": "017",
+                      "subchannel": "01",
+                      "applVersion": "1.0",
+                      "applId": "AVB",
+                      "personId": "0000476138",
+                      "tarjOrUser": "jperez",
+                      "ipClient": "",
+                      "token": "",
+                      "action": "ConsultaCuentaPrincipal"
+                    },
+                    "type": "0"
+                  }
+                },
+                "consulta_otro_tipo": {
+                  "summary": "Consulta con type distinto de 0",
+                  "description": "Request con type diferente a '0'. Retorna code 0 pero isPrimaryAccountQuery es false y account es null.",
+                  "value": {
+                    "infoMsg": {
+                      "guId": "786f1cfc-4f33-4766-90f5-2c453e3b1fdd",
+                      "channel": "017",
+                      "subchannel": "01",
+                      "applVersion": "1.0",
+                      "applId": "AVB",
+                      "personId": "0000476138",
+                      "tarjOrUser": "jperez",
+                      "ipClient": "",
+                      "token": "",
+                      "action": "ConsultaCuentaPrincipal"
+                    },
+                    "type": "1"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta del endpoint. Siempre retorna HTTP 200. Verificar el campo code: 0 indica operación procesada, 1 indica error de validación. Verificar isPrimaryAccountQuery para saber si se obtuvo la cuenta principal.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsultarCuentaResponse"
+                },
+                "examples": {
+                  "exito_cuenta_principal": {
+                    "summary": "Cuenta principal encontrada (code 0, type 0)",
+                    "description": "Respuesta exitosa con los datos de la cuenta principal. El agente usa account.accountNumber como origen del pago.",
+                    "value": {
+                      "requestId": "586f1cfc-4f33-4766-90f5-2c453e3b1fdd",
+                      "processingDate": "2024-10-30 09:35:59 VET",
+                      "code": 0,
+                      "message": "Consulta exitosa",
+                      "isPrimaryAccountQuery": true,
+                      "account": {
+                        "accountNumber": "1050136961136063536",
+                        "accountType": "CTCTE",
+                        "accountName": "CUENTA CORRIENTE B.M.",
+                        "bankCode": "BM001",
+                        "availableBalance": 999999999.00,
+                        "currency": "VES",
+                        "owner": {
+                          "personId": "0000476138",
+                          "username": "jperez"
+                        }
+                      }
+                    }
+                  },
+                  "type_no_principal": {
+                    "summary": "type distinto de 0 — no es consulta principal",
+                    "description": "La consulta se procesó pero type no es '0', por lo que no retorna datos de cuenta principal.",
+                    "value": {
+                      "requestId": "786f1cfc-4f33-4766-90f5-2c453e3b1fdd",
+                      "processingDate": "2024-10-30 09:36:10 VET",
+                      "code": 0,
+                      "message": "Consulta procesada",
+                      "isPrimaryAccountQuery": false,
+                      "account": null
+                    }
+                  },
+                  "error_sin_person_id": {
+                    "summary": "Error — personId ausente (code 1)",
+                    "description": "El campo infoMsg.personId no fue enviado o está vacío. El agente debe solicitar el ID del cliente al usuario.",
+                    "value": {
+                      "requestId": "",
+                      "processingDate": "2024-10-30 09:36:20 VET",
+                      "code": 1,
+                      "message": "El campo infoMsg.personId es requerido para consultar la cuenta",
+                      "isPrimaryAccountQuery": false,
+                      "account": null
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "InfoMsgRequest": {
+        "type": "object",
+        "description": "Cabecera de identificación del request. Contiene los datos del cliente y del canal que origina la solicitud. El único campo obligatorio es personId.",
+        "required": ["personId"],
+        "properties": {
+          "guId": {
+            "type": "string",
+            "description": "Identificador único del request para trazabilidad. Si no se tiene, el servidor genera uno automáticamente.",
+            "example": "586f1cfc-4f33-4766-90f5-2c453e3b1fdd"
+          },
+          "channel": {
+            "type": "string",
+            "description": "Código del canal de acceso. Para asistente virtual usar '017'.",
+            "example": "017"
+          },
+          "subchannel": {
+            "type": "string",
+            "description": "Código del subcanal. Usar '01' para asistente virtual.",
+            "example": "01"
+          },
+          "applVersion": {
+            "type": "string",
+            "description": "Versión de la aplicación cliente.",
+            "example": "1.0"
+          },
+          "applId": {
+            "type": "string",
+            "description": "Identificador de la aplicación cliente. Para asistente virtual usar 'AVB'.",
+            "example": "AVB"
+          },
+          "personId": {
+            "type": "string",
+            "description": "Identificador único del cliente en el banco. Campo obligatorio. Formato: número con ceros a la izquierda.",
+            "example": "0000476138"
+          },
+          "tarjOrUser": {
+            "type": "string",
+            "description": "Nombre de usuario o identificador de tarjeta del cliente.",
+            "example": "jperez"
+          },
+          "ipClient": {
+            "type": "string",
+            "description": "Dirección IP del cliente. Enviar cadena vacía si no aplica.",
+            "example": ""
+          },
+          "token": {
+            "type": "string",
+            "description": "Token de sesión. Enviar cadena vacía si no aplica.",
+            "example": ""
+          },
+          "action": {
+            "type": "string",
+            "description": "Nombre de la acción que se ejecuta.",
+            "example": "ConsultaCuentaPrincipal"
+          }
+        }
+      },
+      "ConsultarCuentaRequest": {
+        "type": "object",
+        "description": "Body completo del request para consultar la cuenta bancaria. Requiere infoMsg con los datos del cliente. Enviar type con valor '0' para consultar la cuenta principal.",
+        "required": ["infoMsg"],
+        "properties": {
+          "infoMsg": {
+            "$ref": "#/components/schemas/InfoMsgRequest"
+          },
+          "type": {
+            "type": "string",
+            "description": "Tipo de consulta. Enviar '0' para consulta de cuenta principal — la respuesta incluirá isPrimaryAccountQuery en true y el objeto account con los datos. Cualquier otro valor retorna isPrimaryAccountQuery en false y account en null.",
+            "example": "0"
+          }
+        }
+      },
+      "AccountOwner": {
+        "type": "object",
+        "description": "Datos del titular de la cuenta.",
+        "properties": {
+          "personId": {
+            "type": "string",
+            "description": "ID del cliente en el banco.",
+            "example": "0000476138"
+          },
+          "username": {
+            "type": "string",
+            "description": "Nombre de usuario del cliente.",
+            "example": "jperez"
+          }
+        }
+      },
+      "AccountInfo": {
+        "type": "object",
+        "description": "Datos de la cuenta bancaria principal del cliente. El agente debe usar accountNumber como accountNumberOrigin en el flujo de pago Tpago.",
+        "properties": {
+          "accountNumber": {
+            "type": "string",
+            "description": "Número de cuenta bancaria. Usar este valor como accountNumberOrigin en el pago Tpago. Para mostrar al usuario, mostrar solo los últimos 4 dígitos.",
+            "example": "1050136961136063536"
+          },
+          "accountType": {
+            "type": "string",
+            "description": "Código del tipo de cuenta. 'CTCTE' = Cuenta Corriente, 'CTAHO' = Cuenta de Ahorro.",
+            "example": "CTCTE"
+          },
+          "accountName": {
+            "type": "string",
+            "description": "Nombre descriptivo del producto bancario.",
+            "example": "CUENTA CORRIENTE B.M."
+          },
+          "bankCode": {
+            "type": "string",
+            "description": "Código del banco asociado al producto.",
+            "example": "BM001"
+          },
+          "availableBalance": {
+            "type": "number",
+            "format": "double",
+            "description": "Saldo disponible en la cuenta expresado en Bolívares. El agente puede mostrar este valor para confirmar disponibilidad antes del pago.",
+            "example": 999999999.00
+          },
+          "currency": {
+            "type": "string",
+            "description": "Código de la moneda de la cuenta.",
+            "example": "VES"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/AccountOwner"
+          }
+        }
+      },
+      "ConsultarCuentaResponse": {
+        "type": "object",
+        "description": "Respuesta del endpoint de consulta de cuenta. El campo code indica si hubo error de validación (1) o la operación fue procesada (0). El campo isPrimaryAccountQuery indica si se retornaron datos de cuenta principal.",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "ID del request para trazabilidad. Corresponde al guId enviado o uno generado por el servidor.",
+            "example": "586f1cfc-4f33-4766-90f5-2c453e3b1fdd"
+          },
+          "processingDate": {
+            "type": "string",
+            "description": "Fecha y hora de procesamiento en formato 'YYYY-MM-DD HH:MM:SS VET'.",
+            "example": "2024-10-30 09:35:59 VET"
+          },
+          "code": {
+            "type": "integer",
+            "description": "Código de resultado. 0 = operación procesada correctamente. 1 = error de validación (falta personId). El agente debe verificar este campo antes de continuar el flujo.",
+            "example": 0
+          },
+          "message": {
+            "type": "string",
+            "description": "Mensaje descriptivo del resultado para logging o depuración.",
+            "example": "Consulta exitosa"
+          },
+          "isPrimaryAccountQuery": {
+            "type": "boolean",
+            "description": "Indica si la consulta retornó datos de cuenta principal. true = account contiene los datos de la cuenta. false = account es null (type no era '0' o hubo error de validación). El agente debe verificar este campo para saber si puede continuar el flujo de pago.",
+            "example": true
+          },
+          "account": {
+            "description": "Datos de la cuenta bancaria principal. Solo presente cuando isPrimaryAccountQuery es true. Null en todos los demás casos.",
+            "oneOf": [
+              { "$ref": "#/components/schemas/AccountInfo" },
+              { "type": "null" }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
